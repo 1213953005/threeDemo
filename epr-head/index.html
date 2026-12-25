@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EPR 压力容器顶盖 · 三维构造图谱</title>
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<header>
+  <svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="11" fill="#123448"/><g stroke="#84ded8" stroke-width="1.6" fill="none"><path d="M7 25a14 14 0 0 1 28 0M12 25q9-26 18 0M21 8v17M7 29h28M8 25h26M12 33h18"/></g></svg>
+  <div><small>REACTOR ATLAS　/　EPR</small><h1>压力容器顶盖</h1></div>
+  <button id="sources">资料与建模依据 <span>↗</span></button>
+</header>
+<main>
+<section id="viewer" aria-label="三维顶盖模型">
+  <div id="stage"></div>
+  <svg id="lines" aria-hidden="true"></svg><div id="labels"></div>
+  <div id="views" class="panel">
+    <button data-view="iso" class="on">轴测</button><button data-view="front">正视</button><button data-view="top">俯视</button><button data-view="under">仰视</button>
+  </div>
+  <button id="reset" class="panel">↺　复位</button>
+  <div id="zoom" class="panel"><button aria-label="放大" id="plus">+</button><button aria-label="缩小" id="minus">−</button></div>
+  <div id="bottom">
+    <div id="dock" class="panel">
+      <button id="explode"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 6l9-4 9 4-9 4zM1 10l9 4 9-4M1 14l9 4 9-4"/></svg><span>拆解</span></button>
+      <input type="range" min="0" max="100" value="0" id="slider" aria-label="拆解程度"><output>0%</output>
+      <i></i><button id="rotate">自转</button><button id="tags" class="on">标注</button>
+    </div>
+    <div class="hint">拖动旋转　·　滚轮或双指缩放　·　右键平移</div>
+  </div>
+  <div id="loading">正在构建三维模型…</div>
+</section>
+<aside>
+  <div class="heading"><h2>测量要素</h2><span class="count">05</span></div>
+  <div id="list"></div>
+  <div id="modes"><button id="bare">只看顶盖本体</button><button id="isolate" disabled>单独查看</button></div>
+  <article aria-live="polite"></article>
+  <footer>教学重建 · 非竣工模型<br>位置、尺寸及拆解轨迹不作安装或验收依据。</footer>
+</aside>
+</main>
+<dialog><form method="dialog"><button aria-label="关闭">×</button></form>
+<h2>资料与建模依据</h2>
+<p>模型以公开 EPR 图纸的外形比例为参考。选中条目会高亮相关结构。颜色用于区分部件，拆解仅表达层次。</p>
+<div id="refs"></div>
+<p>圆周螺柱数量和贯穿件分类有公开依据。孔位、管径、管路走向及吊装附件均经简化。图中蓝色参考环用于理解平面概念，具体测量基准只能由项目文件定义。</p>
+<p>模型离线运行，链接原文需联网。</p>
+</dialog>
+<script type="module" src="./src/main.js"></script>
+</body></html>
