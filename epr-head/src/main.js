@@ -2,6 +2,7 @@ import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {studio} from './studio.js'
 import {createHead,colors} from './model.js'
+import {createLessons,lessons} from './measurement.js'
 
 const $=s=>document.querySelector(s)
 const features=[
@@ -50,6 +51,8 @@ const rim=new T.DirectionalLight(0xb8eaff,2.15)
 rim.position.set(-5,3,-6)
 scene.add(key,rim,new T.HemisphereLight(0xe8f5ff,0xb8c9d4,.65))
 const {layers,anchors}=createHead(scene)
+const lesson=createLessons(scene,layers,anchors,stage,camera)
+let studying=false,phase=0,tilted=false,closeup=false
 const shadowMap=document.createElement('canvas')
 shadowMap.width=shadowMap.height=256
 const ctx=shadowMap.getContext('2d'),fade=ctx.createRadialGradient(128,128,0,128,128,128)
@@ -124,7 +127,7 @@ features.forEach(([name,note],i)=>{
   for(const type of ['pin','feature']){
     const b=document.createElement('button')
     b.className=type;b.innerHTML=text;b.style.setProperty('--tone',colors[i])
-    b.onclick=()=>choose(i===selected?-1:i)
+    b.onclick=()=>studying?study(i,phase):choose(i===selected?-1:i)
     const pin=type==='pin'
     $(pin?'#labels':'#list').append(b);(pin?pins:rows).push(b)
   }
@@ -213,12 +216,67 @@ function explode(t){
 }
 $('#slider').oninput=e=>explode(+e.target.value/100)
 $('#explode').onclick=()=>explode(targetAmount>.01?0:1)
-$('#reset').onclick=()=>{tags=true;selected=-1;bare=solo=false;refresh();explode(0);overview()}
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>overview(b.dataset.view))
+const steps=[...document.querySelectorAll('#steps button')]
+function studyView(v='iso'){
+  const [center,dir,d]=lesson.pose(closeup)
+  spinSet(false);setViewBtn(v);fit=true
+  const k=closeup ? .96 : phase===2||selected===4 ? 1.18 : selected===3||selected===2 ? 1.11 : .56
+  go(center,v==='iso'?dir:vec(...views[v]),d*Math.max(1,k/camera.aspect),false)
+}
+function study(i,step,tilt=false,keepView=false){
+  closeup=false
+  studying=true;phase=step;selected=i;tilted=tilt
+  document.body.classList.add('study')
+  toggle('#structure',false);toggle('#study',true)
+  bare=solo=false
+  // Compare only in assembled coordinates, including when switching mid-explosion.
+  targetAmount=amount=0
+  $('#slider').value=0;$('output').textContent='0%';$('#explode span').textContent='拆解'
+  layers.forEach(l=>{l.position.y=0;l.visible=false})
+  rows.forEach((b,k)=>{
+    b.classList.toggle('active',k===i);b.setAttribute('aria-pressed',k===i)
+  })
+  steps.forEach((b,k)=>{
+    b.classList.toggle('on',k===step);b.setAttribute('aria-pressed',k===step)
+  })
+  const [question,points,fitInfo,compare,why]=lessons[i]
+  const info=[points,fitInfo,compare][step]
+  $('#lesson').innerHTML='<small>0'+(i+1)+'　'+features[i][0]+' · 教学示意</small><h3>'+question+'</h3><p>'+info+'</p><p class="reason">'+why+'</p><p class="note">透视标注可穿过实体。A 借用法兰下表面，点位与数量仅用于讲解。</p>'
+  $('#tilt').hidden=step!==2||i===4
+  $('#closeup').hidden=step===2||i===2||i===4
+  $('#closeup').textContent=i===3?'放大管口':'放大截面'
+  $('#tilt').textContent=tilt?'还原姿态 · 当前偏斜已夸大':'模拟偏斜 · 夸张示意'
+  toggle('#tilt',tilt)
+  lesson.update(i,step,tilt)
+  renderer.shadowMap.needsUpdate=true
+  if(!keepView)studyView()
+  dirty=true
+}
+steps.forEach((button,k)=>button.onclick=()=>study(selected,k))
+$('#closeup').onclick=()=>{
+  closeup=!closeup
+  $('#closeup').textContent=closeup?'返回全貌':selected===3?'放大管口':'放大截面'
+  studyView()
+}
+$('#tilt').onclick=()=>study(selected,phase,!tilted,true)
+$('#study').onclick=()=>{if(!studying)study(selected<0?4:selected,0)}
+$('#structure').onclick=()=>{
+  if(!studying)return
+  studying=false;lesson.hide();$('#tilt').hidden=true;$('#closeup').hidden=true
+  document.body.classList.remove('study')
+  toggle('#structure',true);toggle('#study',false)
+  tags=true;selected=-1;refresh();overview('iso',false)
+}
+$('#reset').onclick=()=>{
+  if(studying)return study(selected,phase)
+  tags=true;selected=-1;bare=solo=false;refresh();explode(0);overview()
+}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>studying?studyView(b.dataset.view):overview(b.dataset.view))
 const ray=new T.Raycaster()
 let start
 renderer.domElement.addEventListener('pointerdown',e=>start=[e.clientX,e.clientY])
 renderer.domElement.addEventListener('pointerup',e=>{
+  if(studying)return
   if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>4||e.button!==0)return
   start=null
   const r=stage.getBoundingClientRect()
@@ -229,12 +287,13 @@ renderer.domElement.addEventListener('pointerup',e=>{
 function resize(){
   const w=stage.clientWidth,h=stage.clientHeight
   camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)
+  if(studying)return studyView(view||'iso')
   if(fit)overview(view||'iso',false)
   else if(selected>=0)focus()
   dirty=true
 }
 new ResizeObserver(resize).observe(stage)
-refresh();resize()
+refresh();study(4,0);resize()
 let prev=performance.now(),lastShadow=0
 function draw(now){
   requestAnimationFrame(draw)
@@ -261,9 +320,11 @@ function draw(now){
   }
   orbit.update(dt)
   if(!dirty)return
-  shadow.visible=!solo&&camera.position.y>.15
+  shadow.visible=!studying&&!solo&&camera.position.y>.15
   renderer.render(scene,camera)
-  place();dirty=false
+  if(studying)lesson.draw()
+  else place()
+  dirty=false
   $('#loading').hidden=true
 }
 requestAnimationFrame(draw)
