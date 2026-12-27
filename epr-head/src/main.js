@@ -3,6 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {studio} from './studio.js'
 import {createHead,colors} from './model.js'
 import {createLessons,lessons} from './measurement.js'
+import {training} from './training.js'
 
 const $=s=>document.querySelector(s)
 const features=[
@@ -259,24 +260,45 @@ $('#closeup').onclick=()=>{
   studyView()
 }
 $('#tilt').onclick=()=>study(selected,phase,!tilted,true)
-$('#study').onclick=()=>{if(!studying)study(selected<0?4:selected,0)}
+let tracking=false
+const simulation=training(scene,layers,anchors,stage,camera,(v,center,dir,d)=>{
+  spinSet(false);setViewBtn(v);fit=true
+  go(center,v==='iso'?dir:vec(...views[v]),d,false)
+},shadows=>{dirty=true;if(shadows)renderer.shadowMap.needsUpdate=true})
+function track(enabled){
+  tracking=enabled
+  document.body.classList.toggle('tracking',enabled)
+  toggle('#tracker',enabled)
+  if(!enabled){simulation.hide();return}
+  studying=false;lesson.hide();document.body.classList.remove('study')
+  toggle('#study',false);toggle('#structure',false)
+  $('#tilt').hidden=$('#closeup').hidden=true
+  selected=-1;bare=solo=false;amount=targetAmount=0
+  $('#slider').value=0;$('output').textContent='0%';$('#explode span').textContent='拆解'
+  layers.forEach(l=>l.position.y=0)
+  refresh();simulation.show()
+}
+$('#tracker').onclick=()=>{if(!tracking)track(true)}
+$('#study').onclick=()=>{if(tracking)track(false);if(!studying)study(selected<0?4:selected,0)}
 $('#structure').onclick=()=>{
-  if(!studying)return
+  if(!studying&&!tracking)return
+  if(tracking)track(false)
   studying=false;lesson.hide();$('#tilt').hidden=true;$('#closeup').hidden=true
   document.body.classList.remove('study')
   toggle('#structure',true);toggle('#study',false)
   tags=true;selected=-1;refresh();overview('iso',false)
 }
 $('#reset').onclick=()=>{
+  if(tracking)return simulation.pose()
   if(studying)return study(selected,phase)
   tags=true;selected=-1;bare=solo=false;refresh();explode(0);overview()
 }
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>studying?studyView(b.dataset.view):overview(b.dataset.view))
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>tracking?simulation.pose(b.dataset.view):studying?studyView(b.dataset.view):overview(b.dataset.view))
 const ray=new T.Raycaster()
 let start
 renderer.domElement.addEventListener('pointerdown',e=>start=[e.clientX,e.clientY])
 renderer.domElement.addEventListener('pointerup',e=>{
-  if(studying)return
+  if(studying||tracking)return
   if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>4||e.button!==0)return
   start=null
   const r=stage.getBoundingClientRect()
@@ -287,13 +309,14 @@ renderer.domElement.addEventListener('pointerup',e=>{
 function resize(){
   const w=stage.clientWidth,h=stage.clientHeight
   camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)
+  if(tracking)return simulation.pose(view||'iso')
   if(studying)return studyView(view||'iso')
   if(fit)overview(view||'iso',false)
   else if(selected>=0)focus()
   dirty=true
 }
 new ResizeObserver(resize).observe(stage)
-refresh();study(4,0);resize()
+track(true);resize()
 let prev=performance.now(),lastShadow=0
 function draw(now){
   requestAnimationFrame(draw)
@@ -319,10 +342,13 @@ function draw(now){
     dirty=true
   }
   orbit.update(dt)
+  if(tracking&&simulation.tick(now))dirty=true
   if(!dirty)return
-  shadow.visible=!studying&&!solo&&camera.position.y>.15
+  shadow.visible=!tracking&&!studying&&!solo&&camera.position.y>.15
+  if(tracking)simulation.aim()
   renderer.render(scene,camera)
-  if(studying)lesson.draw()
+  if(tracking)simulation.draw()
+  else if(studying)lesson.draw()
   else place()
   dirty=false
   $('#loading').hidden=true

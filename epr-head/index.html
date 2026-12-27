@@ -10,7 +10,7 @@
 <header>
   <svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="11" fill="#123448"/><g stroke="#84ded8" stroke-width="1.6" fill="none"><path d="M7 25a14 14 0 0 1 28 0M12 25q9-26 18 0M21 8v17M7 29h28M8 25h26M12 33h18"/></g></svg>
   <div><small>REACTOR ATLAS　/　EPR</small><h1>压力容器顶盖</h1></div>
-  <nav aria-label="学习模式"><button id="structure">构造与拆解</button><button id="study">测量几何</button></nav>
+  <nav aria-label="学习模式"><button id="structure">构造与拆解</button><button id="study">测量几何</button><button id="tracker">跟踪仪实训</button></nav>
   <button id="sources">资料与建模依据 <span>↗</span></button>
 </header>
 <main>
@@ -22,8 +22,18 @@
   </div>
   <button id="reset" class="panel">↺　复位</button>
   <button id="closeup" class="panel" hidden>放大截面</button>
+  <button id="detail" class="panel trackingOnly">局部放大</button>
   <div id="zoom" class="panel"><button aria-label="放大" id="plus">+</button><button aria-label="缩小" id="minus">−</button></div>
   <div id="bottom">
+    <div class="trackingOnly" id="runBar">
+      <div id="beamStatus"></div>
+      <div id="transport">
+        <button id="prev">上一步</button>
+        <button id="play">▶ 开始采点</button>
+        <button id="single">采一点</button>
+        <button id="next">下一步 ›</button>
+      </div>
+    </div>
     <div class="studyOnly" id="steps" aria-label="测量几何步骤">
       <button>1　看测点</button><button>2　看拟合</button><button>3　对照基准 A</button>
     </div>
@@ -38,6 +48,16 @@
   <div id="loading">正在构建三维模型…</div>
 </section>
 <aside>
+  <section id="survey" class="trackingOnly">
+    <label for="chapter">模拟测量流程</label>
+    <select id="chapter"></select>
+    <div id="phases"><button>采点</button><button>拟合</button><button>偏差分析</button></div>
+    <div id="guide" aria-live="polite"></div>
+    <div id="readout"></div>
+    <div id="report"></div>
+    <button id="export">导出全流程模拟数据 CSV ↓</button>
+    <p class="scope">教学模拟 · 靶球放大，虚线表示示意光路。点坐标按已补偿的等效点生成。未模拟遮挡、转站、探具标定或测量不确定度。无现场公差。</p>
+  </section>
   <div class="heading"><h2>测量要素</h2><span class="count">05</span></div>
   <div id="list"></div>
   <div class="studyOnly" id="lesson" aria-live="polite"></div>
